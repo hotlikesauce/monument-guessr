@@ -1,0 +1,14 @@
+# Heavy GeoJSON working files — regenerate via geo/*.py; served from S3 at runtime
+geo/*.geojson
+geo/*.geojson.gz
+
+# Backups produced by the data scripts
+*.bak
+sites.js.bak*
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+
+# Local Claude Code harness settings
+.claude/
