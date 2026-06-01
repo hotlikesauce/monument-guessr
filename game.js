@@ -162,14 +162,14 @@ function getRegionHint(country) {
 // Progressive hint tiers — each escalates how much it reveals and lowers the cap
 const HINT_TIERS = [
   { label: 'Region',  cap: 50 },
-  { label: 'Clue',    cap: 25 },
-  { label: 'Country', cap: 10 },
+  { label: 'Country', cap: 25 },
+  { label: 'Clue',    cap: 10 },
 ];
 
 function hintText(site, level) {
   if (level === 1) return getRegionHint(site.country);
-  if (level === 2) return site._description || 'No description available for this site.';
-  return site.country;
+  if (level === 2) return site.country;
+  return site._description || 'No description available for this site.';
 }
 
 function useHint() {
