@@ -2,9 +2,10 @@
 geo/*.geojson
 geo/*.geojson.gz
 
-# Backups produced by the data scripts
+# Backups + resume caches produced by the data scripts
 *.bak
 sites.js.bak*
+rescrape_done.json
 
 # OS / editor cruft
 .DS_Store

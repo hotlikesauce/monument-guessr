@@ -65,6 +65,9 @@ html, body {
   height: clamp(120px, 36vw, 210px);
 }
 
+/* Testing mode — red masthead so it's unmistakable */
+body.testing #round-badge { background: var(--red); color: #fff; }
+
 /* ── Photo ─────────────────────────────────────── */
 
 #photo-container {

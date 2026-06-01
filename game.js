@@ -5,6 +5,7 @@ const state = {
   scores: [],
   distances: [],
   hintLevel: 0,
+  testing: false,
   phase: 'guessing',
   map: null,
   guessMarker: null,
@@ -397,12 +398,15 @@ async function startRound(i) {
   state.guess = null;
   state.phase = 'guessing';
 
+  if (state.testing) state.sites[i] = pickRandomSite();
+
   clearReveal();
   if (state.guessMarker) { state.guessMarker.remove(); state.guessMarker = null; }
   state.map.setView([20, 0], 2);
   state.hintLevel = 0;
 
-  document.getElementById('round-badge').textContent = `Round ${i + 1} of 5`;
+  document.getElementById('round-badge').textContent =
+    state.testing ? `Test · Round ${i + 1}` : `Round ${i + 1} of 5`;
   const hintBox = document.getElementById('hint-box');
   hintBox.innerHTML = '';
   hintBox.style.display = 'none';
@@ -488,10 +492,12 @@ function confirmGuess() {
   document.getElementById('confirm-btn').style.display = 'none';
   const nextBtn = document.getElementById('next-btn');
   nextBtn.style.display = 'block';
-  nextBtn.textContent = state.round < 4 ? 'Next Round →' : 'See Results →';
+  nextBtn.textContent = state.testing ? 'Next Site →'
+                      : state.round < 4 ? 'Next Round →' : 'See Results →';
 }
 
 function nextRound() {
+  if (state.testing) { startRound(state.round + 1); return; }
   if (state.round < 4) {
     startRound(state.round + 1);
   } else {
@@ -544,15 +550,48 @@ function renderSummary(saved) {
   });
 }
 
-function shareResult() {
-  const saved = JSON.parse(localStorage.getItem('monumentguessr-daily') || '{}');
-  const bars  = saved.scores.map(s => s >= 90 ? '🟩' : s >= 70 ? '🟨' : s >= 40 ? '🟧' : '🟥');
-  const text  = `MonumentGuessr ${saved.date}\n${saved.total}/500\n${bars.join('')}\nmonumentguessr.com`;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.getElementById('share-btn');
-    btn.textContent = 'Copied!';
-    setTimeout(() => { btn.textContent = 'Share Result'; }, 2000);
-  });
+function flashShareBtn(msg) {
+  const btn = document.getElementById('share-btn');
+  if (!btn) return;
+  btn.textContent = msg;
+  setTimeout(() => { btn.textContent = 'Share Result'; }, 2000);
+}
+
+function legacyCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    ta.setSelectionRange(0, text.length); // iOS
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch { return false; }
+}
+
+async function shareResult() {
+  const saved = JSON.parse(localStorage.getItem('monumentguessr-daily') || 'null');
+  if (!saved || !Array.isArray(saved.scores)) return;
+  const bars = saved.scores.map(s => s >= 90 ? '🟩' : s >= 70 ? '🟨' : s >= 40 ? '🟧' : '🟥');
+  const text = `MonumentGuessr ${saved.date}\n${saved.total}/500\n${bars.join('')}\nmonumentguessr.com`;
+
+  // 1. Native share sheet — ideal on mobile (the primary platform)
+  if (navigator.share) {
+    try { await navigator.share({ title: 'MonumentGuessr', text }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; /* user dismissed */ }
+  }
+
+  // 2. Async Clipboard API — secure contexts (https)
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); flashShareBtn('Copied!'); return; }
+    catch { /* fall through */ }
+  }
+
+  // 3. Legacy execCommand copy — http / older browsers
+  flashShareBtn(legacyCopy(text) ? 'Copied!' : 'Press & hold to copy');
 }
 
 function updateStats(total) {
@@ -567,9 +606,13 @@ function updateStats(total) {
 
 function init() {
   setupMap();
+  setupTestToggle();
 
   const seed = hashSeed(getTodayStr());
   state.sites = seededPick(SITES, seed, 5);
+
+  // Direct entry to testing mode via URL
+  if (location.hash === '#test') { enterTestMode(); return; }
 
   const saved = JSON.parse(localStorage.getItem('monumentguessr-daily') || 'null');
   if (saved && saved.date === getTodayStr()) {
@@ -590,6 +633,45 @@ function startGame() {
   document.getElementById('splash-screen').style.display = 'none';
   state.map.invalidateSize();
   startRound(0);
+}
+
+// ── Testing mode ────────────────────────────────────────────────────────────
+// Unlimited random rounds; bypasses daily seed + already-played lock.
+// Trigger: tap the round badge 5× quickly, or load with #test.
+
+function pickRandomSite() {
+  return SITES[Math.floor(Math.random() * SITES.length)];
+}
+
+function enterTestMode() {
+  state.testing = true;
+  state.scores = [];
+  state.distances = [];
+  document.getElementById('splash-screen').style.display = 'none';
+  document.getElementById('summary-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = '';
+  document.body.classList.add('testing');
+  state.map.invalidateSize();
+  startRound(0);
+}
+
+let _badgeTaps = 0, _badgeTimer = null;
+function registerTestTap(el) {
+  if (!el) return;
+  el.addEventListener('click', () => {
+    _badgeTaps++;
+    clearTimeout(_badgeTimer);
+    _badgeTimer = setTimeout(() => { _badgeTaps = 0; }, 1500);
+    if (_badgeTaps >= 5) {
+      _badgeTaps = 0;
+      if (!state.testing) enterTestMode();
+      else location.href = location.pathname; // exit test mode → clean reload
+    }
+  });
+}
+function setupTestToggle() {
+  registerTestTap(document.getElementById('round-badge'));      // during a game
+  registerTestTap(document.querySelector('#summary-card h1'));  // from results screen
 }
 
 // ── Photo lightbox ──────────────────────────────────────────────────────────
