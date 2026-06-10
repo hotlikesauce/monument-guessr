@@ -49,12 +49,13 @@
 
       </div><!-- /panel-upper -->
 
+      <div id="clue-box" style="display:none"></div>
       <div id="hint-box" style="display:none"></div>
       <p id="site-description" style="display:none"></p>
 
       <div id="btn-row">
         <button id="confirm-btn" class="game-btn" disabled onclick="confirmGuess()">Confirm Guess</button>
-        <button id="hint-btn" class="hint-btn" onclick="useHint()">Hint 1: Region · caps at 50 pts</button>
+        <button id="hint-btn" class="hint-btn" onclick="useHint()">Hint 1: Region · caps at 75 pts</button>
         <button id="next-btn" class="game-btn" style="display:none" onclick="nextRound()">Next Round →</button>
       </div>
 
@@ -81,10 +82,10 @@
       </ol>
 
       <div class="splash-hints">
-        <div class="splash-hints-title">Stuck? Use hints — but they cap your score:</div>
-        <div class="splash-hint-row"><span class="hint-tag">Region</span><span>Continent / area</span><span class="cap">max 50</span></div>
+        <div class="splash-hints-title">Every site starts with a <b>free clue</b> — a quick teaser that gives no location.</div>
+        <div class="splash-hints-title">Still stuck? Take a hint — but each one caps your score:</div>
+        <div class="splash-hint-row"><span class="hint-tag">Region</span><span>Continent / area</span><span class="cap">max 75</span></div>
         <div class="splash-hint-row"><span class="hint-tag">Country</span><span>The exact country</span><span class="cap">max 25</span></div>
-        <div class="splash-hint-row"><span class="hint-tag">Clue</span><span>A description of the site</span><span class="cap">max 10</span></div>
       </div>
 
       <button id="play-btn" class="game-btn" onclick="startGame()">Play Today's Round →</button>
@@ -92,9 +93,12 @@
   </div>
 
   <!-- Photo lightbox -->
-  <div id="photo-lightbox" onclick="closePhoto()">
-    <img id="lightbox-img" alt="Site photo enlarged" />
-    <div id="lightbox-close">✕</div>
+  <div id="photo-lightbox">
+    <div id="lightbox-stage">
+      <img id="lightbox-img" alt="Site photo enlarged" />
+    </div>
+    <div id="lightbox-close" onclick="closePhoto(event)">✕</div>
+    <div id="lightbox-tip">Pinch · scroll · double-tap to zoom</div>
   </div>
 
   <!-- Summary screen -->

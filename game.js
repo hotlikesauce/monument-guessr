@@ -146,35 +146,89 @@ async function fetchDescriptionOnly(title) {
 
 function getRegionHint(country) {
   const c = country.toLowerCase();
-  if (/usa|canada|mexico|cuba|guatemala/.test(c))          return 'North or Central America';
-  if (/peru|bolivia|chile|brazil|argentina|ecuador|colombia/.test(c)) return 'South America';
-  if (/uk|united kingdom|france|spain|italy|germany|greece|croatia|czech|hungary|poland|estonia|latvia|lithuania|austria|belgium|norway|sweden|finland|bulgaria|montenegro|bosnia|north macedonia|malta|ireland/.test(c)) return 'Europe';
+  if (/usa|canada|mexico|cuba|guatemala|panama|costa rica|honduras|nicaragua|belize/.test(c)) return 'North or Central America';
+  if (/peru|bolivia|chile|brazil|argentina|ecuador|colombia|venezuela|uruguay|paraguay/.test(c)) return 'South America';
+  if (/uk|united kingdom|france|spain|italy|germany|greece|croatia|czech|hungary|poland|estonia|latvia|lithuania|austria|belgium|norway|sweden|finland|denmark|iceland|netherlands|portugal|switzerland|romania|bulgaria|montenegro|bosnia|north macedonia|serbia|slovenia|slovakia|ukraine|malta|ireland|vatican|luxembourg/.test(c)) return 'Europe';
   if (/turkey/.test(c))                                    return 'Turkey';
   if (/russia/.test(c))                                    return 'Russia';
-  if (/egypt|morocco|tunisia|algeria|senegal|mali|ethiopia|kenya|tanzania|zimbabwe|zambia|botswana|south africa/.test(c)) return 'Africa';
-  if (/jordan|israel|iran/.test(c))                        return 'the Middle East';
-  if (/uzbekistan/.test(c))                                return 'Central Asia';
-  if (/india|sri lanka/.test(c))                           return 'South Asia';
-  if (/china|japan|cambodia|vietnam|laos|myanmar|indonesia/.test(c)) return 'East or Southeast Asia';
-  if (/australia|new zealand/.test(c))                     return 'Oceania';
+  if (/egypt|morocco|tunisia|algeria|libya|sudan|senegal|mali|ethiopia|kenya|tanzania|uganda|rwanda|zimbabwe|zambia|botswana|namibia|mozambique|madagascar|nigeria|ghana|south africa/.test(c)) return 'Africa';
+  if (/jordan|israel|jerusalem|palestine|iran|iraq|saudi|united arab emirates|uae|qatar|oman|kuwait|bahrain|lebanon|syria|yemen/.test(c)) return 'the Middle East';
+  if (/uzbekistan|kazakhstan|turkmenistan|tajikistan|kyrgyzstan/.test(c)) return 'Central Asia';
+  if (/india|sri lanka|nepal|bhutan|bangladesh|pakistan|afghanistan|maldives/.test(c)) return 'South Asia';
+  if (/china|japan|korea|cambodia|vietnam|laos|myanmar|indonesia|thailand|malaysia|singapore|philippines|taiwan|hong kong|mongolia|brunei/.test(c)) return 'East or Southeast Asia';
+  if (/australia|new zealand|polynesia|fiji|samoa|tahiti|papua|tonga/.test(c)) return 'Oceania';
   return 'somewhere in the world';
 }
 
-// Progressive hint tiers — each escalates how much it reveals and lowers the cap
+// Progressive hint tiers — each escalates how much it reveals and lowers the cap.
+// (A free opening clue is shown automatically before any of these and costs nothing.)
 const HINT_TIERS = [
-  { label: 'Region',  cap: 50 },
+  { label: 'Region',  cap: 75 },
   { label: 'Country', cap: 25 },
-  { label: 'Clue',    cap: 10 },
 ];
 
 function hintText(site, level) {
   if (level === 1) return getRegionHint(site.country);
-  if (level === 2) return site.country;
-  return site._description || 'No description available for this site.';
+  return site.country;
+}
+
+// Strip the site name, country and any place-words from text so a description
+// can be shown without giving away the location. Used for the free clue teaser
+// and the cap-50 "Description" hint.
+function scrubPlaces(text, site) {
+  if (!text) return '';
+  let t = ' ' + text + ' ';
+  const terms = new Set();
+  const add = s => { s = (s || '').trim(); if (s.length > 2) terms.add(s); };
+  add(site.name);
+  add(site.wiki.replace(/_/g, ' '));
+  site.country.split(/[\/,&]/).forEach(add);
+  // Individual words of the name longer than 3 chars catch embedded city/region names
+  site.name.split(/[\s,()]+/).forEach(w => { if (w.length > 3) add(w); });
+  // Longest first so "South Africa" is removed before "Africa"
+  [...terms].sort((a, b) => b.length - a.length).forEach(term => {
+    const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t.replace(new RegExp(`\\b${esc}\\b`, 'gi'), '');
+  });
+  // Tidy dangling connectives and punctuation left behind by removals
+  t = t.replace(/\b(in|of|near|on|at|from)\s+(the\s+)?(\s|[,.;])/gi, '$3')
+       .replace(/\(\s*\)/g, '')
+       .replace(/\s{2,}/g, ' ')
+       .replace(/\s+([,.;:])/g, '$1')
+       .replace(/[,.;:]\s*([,.;:])/g, '$1')
+       .replace(/^[\s,;.]+/, '')
+       .trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function firstSentence(t) {
+  if (!t) return '';
+  const m = t.match(/^.*?[.!?](\s|$)/);
+  let s = (m ? m[0] : t).trim();
+  if (s.length > 170) s = s.slice(0, 167).trimEnd() + '…';
+  return s;
+}
+
+// ── Free opening clue (no cost, no location) ────────────────────────────────
+
+function showFreeClue(site) {
+  const box = document.getElementById('clue-box');
+  if (!box) return;
+  const type = site.type || 'Landmark';
+  let teaser = site.clue;
+  if (!teaser) {
+    const scrubbed = firstSentence(scrubPlaces(site._description || '', site));
+    teaser = scrubbed || 'A noteworthy place — can you pin it on the map?';
+  }
+  box.innerHTML =
+    `<span class="clue-tag">Clue</span>` +
+    `<span class="clue-type">${type}</span>` +
+    `<span class="clue-text">${teaser}</span>`;
+  box.style.display = 'flex';
 }
 
 function useHint() {
-  if (state.phase !== 'guessing' || state.hintLevel >= 3) return;
+  if (state.phase !== 'guessing' || state.hintLevel >= HINT_TIERS.length) return;
   state.hintLevel++;
   const site = state.sites[state.round];
   const tier = HINT_TIERS[state.hintLevel - 1];
@@ -191,7 +245,7 @@ function useHint() {
 
 function updateHintButton() {
   const btn = document.getElementById('hint-btn');
-  if (state.hintLevel >= 3) { btn.style.display = 'none'; return; }
+  if (state.hintLevel >= HINT_TIERS.length) { btn.style.display = 'none'; return; }
   const next = HINT_TIERS[state.hintLevel];
   btn.style.display = 'block';
   btn.disabled = false;
@@ -410,6 +464,9 @@ async function startRound(i) {
   const hintBox = document.getElementById('hint-box');
   hintBox.innerHTML = '';
   hintBox.style.display = 'none';
+  const clueBox = document.getElementById('clue-box');
+  clueBox.innerHTML = '';
+  clueBox.style.display = 'none';
   document.getElementById('confirm-btn').disabled = true;
   document.getElementById('confirm-btn').style.display = 'block';
   document.getElementById('next-btn').style.display = 'none';
@@ -425,6 +482,9 @@ async function startRound(i) {
 
   // Cache description on the site object for use in confirmGuess
   site._description = description;
+
+  // Free opening clue — shown automatically, costs no points, gives no location
+  if (state.phase === 'guessing' && state.round === i) showFreeClue(site);
 
   const img = document.getElementById('site-photo');
   const loader = document.getElementById('photo-loading');
@@ -452,7 +512,7 @@ function confirmGuess() {
 
   const site     = state.sites[state.round];
   const dist     = Scoring.haversineKm(state.guess.lat, state.guess.lng, site.lat, site.lng);
-  const rawScore = Scoring.calcScore(dist);
+  const rawScore = Scoring.calcScore(dist, site.radius);
   const score    = Math.min(rawScore, Scoring.capForHints(state.hintLevel));
 
   state.distances.push(dist);
@@ -468,9 +528,10 @@ function confirmGuess() {
   const bounds = L.latLngBounds([[state.guess.lat, state.guess.lng], [site.lat, site.lng]]);
   state.map.fitBounds(bounds, { padding: [60, 60], maxZoom: 8, animate: true });
 
-  // Hide hint button + hint box
+  // Hide hint button + hint/clue boxes
   document.getElementById('hint-btn').style.display = 'none';
   document.getElementById('hint-box').style.display = 'none';
+  document.getElementById('clue-box').style.display = 'none';
 
   // Reveal panel
   const capNote = state.hintLevel > 0 ? ` (${state.hintLevel} hint${state.hintLevel > 1 ? 's' : ''})` : '';
@@ -674,17 +735,120 @@ function setupTestToggle() {
   registerTestTap(document.querySelector('#summary-card h1'));  // from results screen
 }
 
-// ── Photo lightbox ──────────────────────────────────────────────────────────
+// ── Photo lightbox (pinch / drag / double-tap / wheel zoom) ──────────────────
+
+const lb = {
+  scale: 1, x: 0, y: 0,
+  startX: 0, startY: 0,
+  pointers: new Map(),
+  startDist: 0, startScale: 1, startMidX: 0, startMidY: 0,
+  moved: false, lastTap: 0,
+};
+
+function lbImg()   { return document.getElementById('lightbox-img'); }
+function lbApply() { lbImg().style.transform = `translate(${lb.x}px, ${lb.y}px) scale(${lb.scale})`; }
+function lbReset() { lb.scale = 1; lb.x = 0; lb.y = 0; lbApply(); }
+
+function lbDist() {
+  const p = [...lb.pointers.values()];
+  return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+}
+function lbMid() {
+  const p = [...lb.pointers.values()];
+  return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 };
+}
+function lbClamp(s) { return Math.min(6, Math.max(1, s)); }
 
 function openPhoto() {
   const src = document.getElementById('site-photo').src;
   if (!src) return;
-  document.getElementById('lightbox-img').src = src;
+  lbImg().src = src;
   document.getElementById('photo-lightbox').style.display = 'flex';
+  lbReset();
 }
 
-function closePhoto() {
+function closePhoto(e) {
+  if (e) e.stopPropagation();
   document.getElementById('photo-lightbox').style.display = 'none';
 }
 
-document.addEventListener('DOMContentLoaded', init);
+function setupLightbox() {
+  const stage = document.getElementById('lightbox-stage');
+  const img = lbImg();
+  if (!stage) return;
+
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId);
+    lb.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lb.moved = false;
+    img.style.transition = 'none';
+    if (lb.pointers.size === 1) {
+      lb.startX = e.clientX - lb.x;
+      lb.startY = e.clientY - lb.y;
+    } else if (lb.pointers.size === 2) {
+      lb.startDist = lbDist();
+      lb.startScale = lb.scale;
+      const m = lbMid();
+      lb.startMidX = m.x - lb.x;
+      lb.startMidY = m.y - lb.y;
+    }
+  });
+
+  stage.addEventListener('pointermove', e => {
+    if (!lb.pointers.has(e.pointerId)) return;
+    lb.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (lb.pointers.size === 2) {
+      lb.scale = lbClamp(lb.startScale * lbDist() / lb.startDist);
+      const m = lbMid();
+      lb.x = m.x - lb.startMidX;
+      lb.y = m.y - lb.startMidY;
+      lb.moved = true;
+      lbApply();
+    } else if (lb.pointers.size === 1 && lb.scale > 1) {
+      lb.x = e.clientX - lb.startX;
+      lb.y = e.clientY - lb.startY;
+      lb.moved = true;
+      lbApply();
+    }
+  });
+
+  const onUp = e => {
+    const wasTap = !lb.moved && lb.pointers.size === 1;
+    const target = e.target;
+    lb.pointers.delete(e.pointerId);
+
+    if (lb.pointers.size === 1) {
+      const p = [...lb.pointers.values()][0];
+      lb.startX = p.x - lb.x;
+      lb.startY = p.y - lb.y;
+    }
+    if (lb.pointers.size === 0 && lb.scale <= 1) { lb.x = 0; lb.y = 0; lbApply(); }
+
+    if (wasTap) {
+      const now = Date.now();
+      if (target === img && now - lb.lastTap < 300) {     // double-tap → toggle zoom
+        img.style.transition = 'transform 0.18s ease';
+        if (lb.scale > 1) lbReset();
+        else { lb.scale = 2.5; lbApply(); }
+        lb.lastTap = 0;
+      } else if (target !== img && lb.scale <= 1) {        // tap backdrop → close
+        closePhoto();
+      } else {
+        lb.lastTap = now;
+      }
+    }
+  };
+  stage.addEventListener('pointerup', onUp);
+  stage.addEventListener('pointercancel', e => { lb.pointers.delete(e.pointerId); });
+
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    img.style.transition = 'none';
+    lb.scale = lbClamp(lb.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+    if (lb.scale === 1) { lb.x = 0; lb.y = 0; }
+    lbApply();
+  }, { passive: false });
+}
+
+function init2() { init(); setupLightbox(); }
+document.addEventListener('DOMContentLoaded', init2);

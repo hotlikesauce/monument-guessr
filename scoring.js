@@ -10,17 +10,25 @@ const Scoring = {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   },
 
-  // 100 pts at 0km, half points at ~1000km, near 0 past 5000km
-  calcScore(distKm) {
+  // ~20 miles. Land anywhere inside a site's free radius and you score a full 100.
+  DEFAULT_FREE_KM: 32,
+
+  // Full 100 inside the free radius (per-site override for big/linear sites like
+  // the Great Wall or Nazca Lines), then halves roughly every 1000 km beyond it.
+  calcScore(distKm, freeKm) {
+    const free = (freeKm == null ? this.DEFAULT_FREE_KM : freeKm);
+    const d = Math.max(0, distKm - free);
+    if (d <= 0) return 100;
     const k = Math.LN2 / 1000;
-    return Math.max(0, Math.round(100 * Math.exp(-k * distKm)));
+    return Math.max(0, Math.round(100 * Math.exp(-k * d)));
   },
 
-  // Max points achievable given how many hints were used: 0→100, 1→50, 2→25, 3→10
-  HINT_CAPS: [100, 50, 25, 10],
+  // Max points achievable given how many hints were used: 0→100, 1→75 (Region), 2→25 (Country)
+  // (the free opening clue costs nothing and never lowers the cap)
+  HINT_CAPS: [100, 75, 25],
 
   capForHints(hintLevel) {
-    return this.HINT_CAPS[Math.min(hintLevel, 3)];
+    return this.HINT_CAPS[Math.min(hintLevel, this.HINT_CAPS.length - 1)];
   },
 
   formatDist(km) {

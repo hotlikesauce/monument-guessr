@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MonumentGuessr — Site Review</title>
+<style>
+  :root{
+    --bg:#16120d; --panel:#211b13; --panel2:#2b231a; --border:#3a3024;
+    --ink:#f3ead8; --ink-mid:#c9bda6; --ink-dim:#8a7f70;
+    --yellow:#f7c948; --green:#22c55e; --amber:#f59e0b; --red:#ef4444; --teal:#5a7d7c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; font-size:14px;
+  }
+  header{
+    position:sticky; top:0; z-index:10; background:#120f0a;
+    border-bottom:1px solid var(--border); padding:10px 16px;
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px;
+  }
+  header h1{font-size:16px; margin:0; letter-spacing:.04em; text-transform:uppercase; color:var(--yellow)}
+  .counts{display:flex; gap:14px; font-size:13px}
+  .counts b{font-variant-numeric:tabular-nums}
+  .c-pass{color:var(--green)} .c-rev{color:var(--amber)} .c-rem{color:var(--ink-dim)}
+  .spacer{flex:1}
+  button{font:inherit; cursor:pointer; border-radius:6px; border:1px solid var(--border);
+    background:var(--panel2); color:var(--ink); padding:7px 12px}
+  button:hover{border-color:var(--ink-dim)}
+  button.primary{background:var(--yellow); color:#1a1408; border-color:var(--yellow); font-weight:700}
+  .toolbtn{font-size:12px; padding:6px 10px}
+
+  /* dots overview */
+  #dots{display:flex; flex-wrap:wrap; gap:3px; padding:10px 16px; border-bottom:1px solid var(--border); background:#120f0a}
+  .dot{width:12px; height:12px; border-radius:3px; background:#3a3024; cursor:pointer; flex:0 0 auto}
+  .dot.pass{background:var(--green)}
+  .dot.review{background:var(--amber)}
+  .dot.current{outline:2px solid var(--yellow); outline-offset:1px}
+
+  main{max-width:1000px; margin:0 auto; padding:18px 16px 80px}
+  .idx{font-size:13px; color:var(--ink-dim); letter-spacing:.05em}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:8px}
+  @media(max-width:760px){ .grid{grid-template-columns:1fr} }
+
+  .photo-wrap{position:relative; background:#0d0b07; border:1px solid var(--border);
+    border-radius:8px; overflow:hidden; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center}
+  .photo-wrap img{width:100%; height:100%; object-fit:cover; display:block}
+  .photo-status{position:absolute; color:var(--ink-dim); font-size:13px; letter-spacing:.1em; text-transform:uppercase}
+  .photo-open{position:absolute; bottom:8px; right:8px; background:rgba(0,0,0,.6); color:#fff;
+    font-size:12px; padding:4px 8px; border-radius:5px; text-decoration:none}
+
+  .meta h2{margin:0 0 2px; font-size:24px; line-height:1.1}
+  .meta .sub{color:var(--ink-mid); margin-bottom:10px}
+  .badge{display:inline-block; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+    background:var(--teal); color:#fff; padding:2px 8px; border-radius:4px; vertical-align:middle; margin-left:6px}
+  .badge.unesco{background:#6d28d9}
+  .links{display:flex; gap:12px; margin:6px 0 14px; font-size:13px}
+  .links a{color:var(--yellow)}
+
+  .hints{display:flex; flex-direction:column; gap:8px}
+  .hint{background:var(--panel); border:1px solid var(--border); border-radius:7px; padding:8px 11px}
+  .hint .lbl{font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-dim); display:block; margin-bottom:3px}
+  .hint.clue{background:rgba(90,125,124,.14); border-color:#3c4f4e}
+  .hint .lbl .cap{color:var(--ink-dim); font-weight:400; text-transform:none; letter-spacing:0}
+  .hint .val{line-height:1.45}
+  .raw{font-style:italic; color:var(--ink-mid); font-size:13px}
+
+  /* decision bar */
+  .decide{position:fixed; bottom:0; left:0; right:0; background:#120f0a; border-top:1px solid var(--border);
+    padding:10px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; z-index:10}
+  .decide .big{font-size:15px; font-weight:700; padding:10px 20px}
+  .btn-pass{background:var(--green); color:#08220f; border-color:var(--green)}
+  .btn-review{background:var(--amber); color:#2a1c02; border-color:var(--amber)}
+  .btn-pass.off,.btn-review.off{opacity:.45}
+  .fixes{display:flex; gap:8px; align-items:center}
+  .chk{display:flex; align-items:center; gap:5px; padding:7px 11px; border:1px solid var(--border);
+    border-radius:6px; background:var(--panel2); user-select:none}
+  .chk.on{border-color:var(--yellow); background:#3a2f12}
+  .chk input{accent-color:var(--yellow)}
+  .note{flex:1; min-width:160px; background:var(--panel); border:1px solid var(--border); color:var(--ink);
+    border-radius:6px; padding:8px 10px; font:inherit}
+  .nav{display:flex; gap:8px}
+  .hintbar{font-size:12px; color:var(--ink-dim); width:100%}
+
+  /* export modal */
+  #modal{display:none; position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:50; align-items:center; justify-content:center; padding:20px}
+  #modal .box{background:var(--panel); border:1px solid var(--border); border-radius:10px; max-width:760px; width:100%; max-height:85vh; overflow:auto; padding:18px}
+  #modal h3{margin:0 0 10px}
+  #modal textarea{width:100%; height:240px; background:#0d0b07; color:var(--ink); border:1px solid var(--border); border-radius:6px; padding:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px}
+  .rev-row{display:flex; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px; align-items:baseline}
+  .rev-row .tags{color:var(--amber); font-size:11px; text-transform:uppercase; letter-spacing:.05em}
+  .rev-row a{color:var(--yellow); cursor:pointer}
+  kbd{background:#000; border:1px solid var(--border); border-radius:4px; padding:1px 5px; font-size:11px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Site Review</h1>
+  <div class="counts">
+    <span class="c-pass">Pass <b id="n-pass">0</b></span>
+    <span class="c-rev">Review <b id="n-review">0</b></span>
+    <span class="c-rem">Left <b id="n-rem">0</b></span>
+  </div>
+  <div class="spacer"></div>
+  <button class="toolbtn" onclick="jumpNextUnreviewed()">Next unreviewed →</button>
+  <button class="toolbtn" onclick="openExport()">Export / Review list</button>
+  <button class="toolbtn" onclick="resetAll()">Reset</button>
+</header>
+
+<div id="dots"></div>
+
+<main>
+  <div class="idx" id="idx">—</div>
+  <div class="grid">
+    <div>
+      <div class="photo-wrap">
+        <img id="photo" alt="" style="display:none" />
+        <div class="photo-status" id="photo-status">Loading…</div>
+        <a class="photo-open" id="photo-open" target="_blank" rel="noopener" style="display:none">Open full ↗</a>
+      </div>
+    </div>
+    <div class="meta">
+      <h2 id="name">—<span class="badge" id="type-badge"></span></h2>
+      <div class="sub"><span id="country"></span> · <span id="coords" style="color:var(--ink-dim)"></span></div>
+      <div class="links">
+        <a id="map-link" target="_blank" rel="noopener">📍 Map</a>
+        <a id="wiki-link" target="_blank" rel="noopener">📖 Wikipedia</a>
+        <a id="src-note" style="color:var(--ink-dim)"></a>
+      </div>
+      <div class="hints" id="hints"></div>
+    </div>
+  </div>
+</main>
+
+<div class="decide">
+  <button class="big btn-pass" id="btn-pass" onclick="setStatus('pass')">PASS</button>
+  <button class="big btn-review" id="btn-review" onclick="setStatus('review')">REVIEW</button>
+  <div class="fixes">
+    <label class="chk" id="chk-pic"><input type="checkbox" id="fix-pic" onchange="toggleFix('picture',this.checked)"> Fix picture</label>
+    <label class="chk" id="chk-hint"><input type="checkbox" id="fix-hint" onchange="toggleFix('hint',this.checked)"> Fix hint</label>
+  </div>
+  <input class="note" id="note" placeholder="Note (optional)…" oninput="saveNote(this.value)" />
+  <div class="nav">
+    <button onclick="go(-1)">← Prev</button>
+    <button class="primary" onclick="go(1)">Next →</button>
+  </div>
+  <div class="hintbar">Shortcuts: <kbd>P</kbd> pass · <kbd>R</kbd> review · <kbd>1</kbd> fix picture · <kbd>2</kbd> fix hint · <kbd>←</kbd>/<kbd>→</kbd> navigate</div>
+</div>
+
+<div id="modal" onclick="if(event.target.id==='modal')closeExport()">
+  <div class="box">
+    <h3>Sites flagged for review (<span id="exp-count">0</span>)</h3>
+    <div id="rev-list"></div>
+    <h3 style="margin-top:16px">Export JSON</h3>
+    <textarea id="exp-json" readonly></textarea>
+    <div style="margin-top:10px; display:flex; gap:8px">
+      <button class="primary" onclick="copyExport()">Copy JSON</button>
+      <button onclick="downloadExport()">Download .json</button>
+      <button onclick="closeExport()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="sites.js"></script>
+<script>
+// ── Persistence ──────────────────────────────────────────────────────────────
+const LS_KEY = 'monumentguessr-review';
+let results = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(results)); }
+function rec(site){ return results[site.name] || (results[site.name] = { status:null, fixPicture:false, fixHint:false, note:'' }); }
+
+let i = 0;
+const infoCache = {};
+
+// ── Hint/clue logic (mirrors game.js so the preview matches the real game) ───
+function getRegionHint(country){
+  const c = country.toLowerCase();
+  if (/usa|canada|mexico|cuba|guatemala|panama|costa rica|honduras|nicaragua|belize/.test(c)) return 'North or Central America';
+  if (/peru|bolivia|chile|brazil|argentina|ecuador|colombia|venezuela|uruguay|paraguay/.test(c)) return 'South America';
+  if (/uk|united kingdom|france|spain|italy|germany|greece|croatia|czech|hungary|poland|estonia|latvia|lithuania|austria|belgium|norway|sweden|finland|denmark|iceland|netherlands|portugal|switzerland|romania|bulgaria|montenegro|bosnia|north macedonia|serbia|slovenia|slovakia|ukraine|malta|ireland|vatican|luxembourg/.test(c)) return 'Europe';
+  if (/turkey/.test(c)) return 'Turkey';
+  if (/russia/.test(c)) return 'Russia';
+  if (/egypt|morocco|tunisia|algeria|libya|sudan|senegal|mali|ethiopia|kenya|tanzania|uganda|rwanda|zimbabwe|zambia|botswana|namibia|mozambique|madagascar|nigeria|ghana|south africa/.test(c)) return 'Africa';
+  if (/jordan|israel|jerusalem|palestine|iran|iraq|saudi|united arab emirates|uae|qatar|oman|kuwait|bahrain|lebanon|syria|yemen/.test(c)) return 'the Middle East';
+  if (/uzbekistan|kazakhstan|turkmenistan|tajikistan|kyrgyzstan/.test(c)) return 'Central Asia';
+  if (/india|sri lanka|nepal|bhutan|bangladesh|pakistan|afghanistan|maldives/.test(c)) return 'South Asia';
+  if (/china|japan|korea|cambodia|vietnam|laos|myanmar|indonesia|thailand|malaysia|singapore|philippines|taiwan|hong kong|mongolia|brunei/.test(c)) return 'East or Southeast Asia';
+  if (/australia|new zealand|polynesia|fiji|samoa|tahiti|papua|tonga/.test(c)) return 'Oceania';
+  return 'somewhere in the world';
+}
+function scrubPlaces(text, site){
+  if (!text) return '';
+  let t = ' ' + text + ' ';
+  const terms = new Set();
+  const add = s => { s = (s||'').trim(); if (s.length>2) terms.add(s); };
+  add(site.name); add(site.wiki.replace(/_/g,' '));
+  site.country.split(/[\/,&]/).forEach(add);
+  site.name.split(/[\s,()]+/).forEach(w => { if (w.length>3) add(w); });
+  [...terms].sort((a,b)=>b.length-a.length).forEach(term => {
+    const esc = term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    t = t.replace(new RegExp(`\\b${esc}\\b`,'gi'),'');
+  });
+  t = t.replace(/\b(in|of|near|on|at|from)\s+(the\s+)?(\s|[,.;])/gi,'$3')
+       .replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(/\s+([,.;:])/g,'$1')
+       .replace(/[,.;:]\s*([,.;:])/g,'$1').replace(/^[\s,;.]+/,'').trim();
+  return t.charAt(0).toUpperCase()+t.slice(1);
+}
+function firstSentence(t){ if(!t) return ''; const m=t.match(/^.*?[.!?](\s|$)/); let s=(m?m[0]:t).trim(); if(s.length>170) s=s.slice(0,167).trimEnd()+'…'; return s; }
+
+// ── Image + description fetch (mirrors game.js) ──────────────────────────────
+function trimExtract(text, max=250){
+  if(!text) return '';
+  const clean=text.replace(/\s*\([^)]{0,100}\)/g,'').replace(/\s+/g,' ').trim();
+  if(clean.length<=max) return clean;
+  const cut=clean.slice(0,max); const dot=cut.lastIndexOf('.');
+  return dot>max*0.55 ? clean.slice(0,dot+1) : cut.trimEnd()+'…';
+}
+function stripHtml(html){ const el=document.createElement('div'); el.innerHTML=html; return el.textContent||''; }
+function fetchSiteInfoJsonp(title){
+  return new Promise(resolve=>{
+    const cb=`_rv_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const script=document.createElement('script');
+    const done=r=>{ delete window[cb]; if(script.parentNode) script.remove(); clearTimeout(timer); resolve(r); };
+    const timer=setTimeout(()=>done({imageUrl:null,description:''}),8000);
+    window[cb]=data=>{ try{
+      const page=Object.values(data.query.pages)[0];
+      const imageUrl=page.thumbnail?page.thumbnail.source.replace(/\/\d+px-/,'/900px-'):null;
+      done({imageUrl,description:trimExtract(stripHtml(page.extract||''))});
+    }catch{ done({imageUrl:null,description:''}); } };
+    script.onerror=()=>done({imageUrl:null,description:''});
+    script.src=`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=pageimages|extracts&exintro=1&exsentences=3&format=json&pithumbsize=320&callback=${cb}`;
+    document.head.appendChild(script);
+  });
+}
+async function fetchSiteInfo(site){
+  if(site.photo && site.description) return {imageUrl:site.photo, description:site.description, source:'baked'};
+  if(site.photo){
+    const d=await fetchSiteInfoJsonp(site.wiki);
+    return {imageUrl:site.photo, description:d.description, source:'baked photo · live text'};
+  }
+  const r=await fetchSiteInfoJsonp(site.wiki);
+  return {...r, source:'live Wikipedia'};
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function isUnesco(site){ return !!site.photo || !!site.description; }
+
+async function render(){
+  const site = SITES[i];
+  const r = rec(site);
+  document.getElementById('idx').textContent = `Site ${i+1} of ${SITES.length}`;
+  document.getElementById('name').firstChild.textContent = site.name;
+  const tb = document.getElementById('type-badge');
+  tb.textContent = site.type || (isUnesco(site)?'UNESCO':'Landmark');
+  tb.className = 'badge' + (isUnesco(site) && !site.type ? ' unesco' : '');
+  document.getElementById('country').textContent = site.country;
+  document.getElementById('coords').textContent = `${site.lat.toFixed(4)}, ${site.lng.toFixed(4)}`;
+  document.getElementById('map-link').href = `https://www.google.com/maps/search/?api=1&query=${site.lat},${site.lng}`;
+  document.getElementById('wiki-link').href = `https://en.wikipedia.org/wiki/${encodeURIComponent(site.wiki)}`;
+
+  // photo
+  const img=document.getElementById('photo'), ps=document.getElementById('photo-status'), po=document.getElementById('photo-open');
+  img.style.display='none'; po.style.display='none'; ps.style.display='block'; ps.textContent='Loading…';
+  document.getElementById('hints').innerHTML='';
+  document.getElementById('src-note').textContent='';
+
+  const info = infoCache[site.name] || (infoCache[site.name] = await fetchSiteInfo(site));
+  if (SITES[i] !== site) return; // navigated away while loading
+
+  if(info.imageUrl){
+    img.onload=()=>{ ps.style.display='none'; img.style.display='block'; };
+    img.onerror=()=>{ ps.textContent='⚠ Photo failed to load'; };
+    img.src=info.imageUrl;
+    po.href=info.imageUrl; po.style.display='block';
+  } else {
+    ps.textContent='⚠ No photo available';
+  }
+  document.getElementById('src-note').textContent = `source: ${info.source}`;
+
+  // hints (exactly what the game shows)
+  const desc = info.description || '';
+  const type = site.type || (isUnesco(site)?'Site':'Landmark');
+  const teaser = site.clue || firstSentence(scrubPlaces(desc, site)) || 'A noteworthy place — can you pin it on the map?';
+  const hints = [
+    {lbl:'Free clue · no cost', cls:'clue', val:`<b>${type}:</b> ${teaser}`},
+    {lbl:'Hint 1 — Region · cap 75', val:getRegionHint(site.country)},
+    {lbl:'Hint 2 — Country · cap 25', val:site.country},
+    {lbl:'Raw Wikipedia description (reference)', val:`<span class="raw">${desc || '<i>none</i>'}</span>`},
+  ];
+  document.getElementById('hints').innerHTML = hints.map(h=>
+    `<div class="hint ${h.cls||''}"><span class="lbl">${h.lbl}</span><span class="val">${h.val}</span></div>`).join('');
+
+  syncDecision();
+  renderDots();
+}
+
+function syncDecision(){
+  const r = rec(SITES[i]);
+  document.getElementById('btn-pass').classList.toggle('off', r.status!=='pass');
+  document.getElementById('btn-review').classList.toggle('off', r.status!=='review');
+  document.getElementById('fix-pic').checked = r.fixPicture;
+  document.getElementById('fix-hint').checked = r.fixHint;
+  document.getElementById('chk-pic').classList.toggle('on', r.fixPicture);
+  document.getElementById('chk-hint').classList.toggle('on', r.fixHint);
+  document.getElementById('note').value = r.note || '';
+  updateCounts();
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+function setStatus(s){
+  const r = rec(SITES[i]);
+  r.status = s;
+  if (s==='pass'){ r.fixPicture=false; r.fixHint=false; r.note=''; }
+  save(); syncDecision(); renderDots();
+  if (s==='pass') setTimeout(()=>go(1), 120);
+}
+function toggleFix(kind, on){
+  const r = rec(SITES[i]);
+  if(kind==='picture') r.fixPicture=on; else r.fixHint=on;
+  if(on && r.status!=='review') r.status='review';
+  save(); syncDecision(); renderDots();
+}
+function saveNote(v){ const r=rec(SITES[i]); r.note=v; if(v && r.status!=='review' && r.status!=='pass') r.status='review'; save(); }
+function go(d){ i=Math.min(SITES.length-1, Math.max(0, i+d)); render(); window.scrollTo(0,0); }
+function jumpTo(n){ i=n; render(); window.scrollTo(0,0); }
+function jumpNextUnreviewed(){
+  for(let k=1;k<=SITES.length;k++){ const n=(i+k)%SITES.length; if(!rec(SITES[n]).status){ jumpTo(n); return; } }
+  alert('All sites have a decision. 🎉');
+}
+
+// ── Counts + dots ────────────────────────────────────────────────────────────
+function updateCounts(){
+  let p=0,r=0;
+  SITES.forEach(s=>{ const x=results[s.name]; if(x&&x.status==='pass')p++; else if(x&&x.status==='review')r++; });
+  document.getElementById('n-pass').textContent=p;
+  document.getElementById('n-review').textContent=r;
+  document.getElementById('n-rem').textContent=SITES.length-p-r;
+}
+function renderDots(){
+  const box=document.getElementById('dots');
+  if(box.childElementCount!==SITES.length){
+    box.innerHTML='';
+    SITES.forEach((s,n)=>{ const d=document.createElement('div'); d.className='dot'; d.title=s.name; d.onclick=()=>jumpTo(n); box.appendChild(d); });
+  }
+  [...box.children].forEach((d,n)=>{
+    const st=(results[SITES[n].name]||{}).status;
+    d.className='dot'+(st?(' '+st):'')+(n===i?' current':'');
+  });
+  updateCounts();
+}
+
+// ── Export ───────────────────────────────────────────────────────────────────
+function flaggedList(){
+  return SITES.map((s,n)=>({n,site:s,r:results[s.name]})).filter(x=>x.r && x.r.status==='review');
+}
+function openExport(){
+  const flagged=flaggedList();
+  document.getElementById('exp-count').textContent=flagged.length;
+  document.getElementById('rev-list').innerHTML = flagged.length ? flagged.map(x=>{
+    const tags=[]; if(x.r.fixPicture)tags.push('fix picture'); if(x.r.fixHint)tags.push('fix hint');
+    return `<div class="rev-row"><a onclick="closeExport();jumpTo(${x.n})">#${x.n+1} ${x.site.name}</a>
+      <span class="tags">${tags.join(' · ')||'flagged'}</span>
+      <span style="color:var(--ink-mid)">${x.r.note?('— '+x.r.note):''}</span></div>`;
+  }).join('') : '<div style="color:var(--ink-dim)">Nothing flagged yet.</div>';
+  const payload = flagged.map(x=>({
+    name:x.site.name, country:x.site.country, wiki:x.site.wiki,
+    fixPicture:x.r.fixPicture, fixHint:x.r.fixHint, note:x.r.note
+  }));
+  document.getElementById('exp-json').value = JSON.stringify(payload, null, 2);
+  document.getElementById('modal').style.display='flex';
+}
+function closeExport(){ document.getElementById('modal').style.display='none'; }
+function copyExport(){ const t=document.getElementById('exp-json'); t.select(); navigator.clipboard?.writeText(t.value); }
+function downloadExport(){
+  const blob=new Blob([document.getElementById('exp-json').value],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='monumentguessr-review.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+function resetAll(){
+  if(!confirm('Clear ALL review decisions? This cannot be undone.')) return;
+  results={}; save(); render();
+}
+
+// ── Keyboard ─────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if(document.activeElement && document.activeElement.tagName==='INPUT' && e.key!=='Escape') return;
+  if(e.key==='Escape') closeExport();
+  else if(e.key==='ArrowRight') go(1);
+  else if(e.key==='ArrowLeft') go(-1);
+  else if(e.key==='p'||e.key==='P') setStatus('pass');
+  else if(e.key==='r'||e.key==='R') setStatus('review');
+  else if(e.key==='1'){ const c=!rec(SITES[i]).fixPicture; toggleFix('picture',c); }
+  else if(e.key==='2'){ const c=!rec(SITES[i]).fixHint; toggleFix('hint',c); }
+});
+
+render();
+</script>
+</body>
+</html>
